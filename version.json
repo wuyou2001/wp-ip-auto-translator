@@ -1,0 +1,15 @@
+{
+  "version": "1.0.6",
+  "tag_name": "v1.0.6",
+  "name": "Release v1.0.6",
+  "body": "升级 PHP 8.x 严格类型与全局规范，修复悬浮面板标题未随语言切换本地化、自动更新器及菜单挂载缺陷",
+  "published_at": "2026-12-30T07:20:22Z",
+  "download_url": "https://github.com/wuyou2001/wp-ip-auto-translator/releases/download/v1.0.6/wp-ip-auto-translator.zip",
+  "zipball_url": "https://raw.githubusercontent.com/wuyou2001/wp-ip-auto-translator/v1.0.6/wp-ip-auto-translator.zip",
+  "assets": [
+    {
+      "name": "wp-ip-auto-translator.zip",
+      "browser_download_url": "https://github.com/wuyou2001/wp-ip-auto-translator/releases/download/v1.0.6/wp-ip-auto-translator.zip"
+    }
+  ]
+}

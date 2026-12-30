@@ -17,15 +17,9 @@ jobs:
 
       - name: Prepare Plugin Package
         run: |
-          # 自动识别插件目录名称
-          PLUGIN_DIR=$(find . -maxdepth 1 -mindepth 1 -type d ! -name ".*" ! -name "includes" ! -name "scripts" | head -n 1 | sed 's|^\./||')
-          if [ -z "$PLUGIN_DIR" ]; then
-            PLUGIN_DIR="${GITHUB_REPOSITORY##*/}"
-          fi
-          echo "Found plugin dir: $PLUGIN_DIR"
-          
-          # 创建纯净标准安装包
-          zip -q -r "${PLUGIN_DIR}.zip" "$PLUGIN_DIR"
+          PLUGIN_DIR="${GITHUB_REPOSITORY#*/}"
+          zip -q -r "${PLUGIN_DIR}.zip" "$PLUGIN_DIR" -x "*.DS_Store" "*.bak"
+          echo "PLUGIN_SLUG=${PLUGIN_DIR}" >> $GITHUB_ENV
           echo "ZIP_NAME=${PLUGIN_DIR}.zip" >> $GITHUB_ENV
           echo "TAG_NAME=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
 
@@ -34,11 +28,23 @@ jobs:
         with:
           name: Release ${{ env.TAG_NAME }}
           body: |
-            ## 🚀 WordPress 插件自动构建发行版
+            ## 🚀 ${{ env.PLUGIN_SLUG }} 官方自动构建发行版
             
             - **版本号**：${{ env.TAG_NAME }}
-            - **自动更新支持**：已安装旧版的 WordPress 站点将在后台自动收到更新提示，并支持一键在线升级。
+            - **自动更新支持**：已安装的 WordPress 站点将在后台自动收到更新提示，并支持一键在线升级。
           files: |
             ${{ env.ZIP_NAME }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Delete Older Releases (Keep Only Latest)
+        run: |
+          echo "正在检查并删除旧版本发行版，仅保留最新发布的 ${{ env.TAG_NAME }}..."
+          gh release list --limit 100 --json tagName | jq -r '.[].tagName' | while read -r tag; do
+            if [ -n "$tag" ] && [ "$tag" != "${{ env.TAG_NAME }}" ]; then
+              echo ">>> 删除旧 Release: $tag"
+              gh release delete "$tag" --yes || true
+            fi
+          done
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -8,6 +8,8 @@
     var sourceLang = data.sourceLang || 'zh-CN';
     var currentLang = data.currentLang || sourceLang;
     var languagesPool = data.languagesPool || {};
+    var panelTitles = data.panelTitles || {};
+    var barLabels = data.barLabels || {};
     var showFlag = (typeof data.showFlag !== 'undefined') ? data.showFlag : true;
 
     // 获取二级根域名
@@ -24,6 +26,17 @@
     function normalizeGoogleLang(lang) {
         if (!lang) return 'en';
         return lang;
+    }
+
+    // 检查 Google 翻译下拉选项是否包含目标语言
+    function hasComboOption(select, langCode) {
+        if (!select || !select.options) return false;
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value === langCode) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 设置 Google 翻译官方 Cookie: googtrans=/source/target
@@ -56,13 +69,18 @@
                 setGoogleTranslateCookie(targetLang);
             }
 
-            // 立即且全量排他性更新界面对勾、图标、文字高亮
+            // 立即且全量排他性更新界面对勾、图标、文字高亮及面板标题
             this.updateSwitcherUI(targetLang);
 
             // 触发 Google 翻译原生 Select 元素更新
             var select = document.querySelector('.goog-te-combo');
-            if (select) {
-                select.value = normalizeGoogleLang(targetLang);
+            var normalizedTarget = normalizeGoogleLang(targetLang);
+            if (select && (targetLang === sourceLang || hasComboOption(select, normalizedTarget))) {
+                if (targetLang === sourceLang && !hasComboOption(select, normalizedTarget)) {
+                    window.location.reload();
+                    return;
+                }
+                select.value = normalizedTarget;
                 select.dispatchEvent(new Event('change'));
             } else {
                 // 如果 select 尚未注入，重载页面以激活 Cookie
@@ -78,8 +96,10 @@
                 native: activeLang,
                 flag: '🌐'
             };
+            var localizedTitle = panelTitles[activeLang] || 'Select Language';
+            var localizedBarLabel = barLabels[activeLang] || 'Language:';
 
-            // 1. 同步更新悬浮球模版 (Floating Badge)
+            // 1. 同步更新悬浮球模版 (Floating Badge) 与面板标题
             var floatingFlag = document.querySelector('.wpit-btn-flag');
             var floatingText = document.querySelector('.wpit-btn-text');
             var floatingTrigger = document.getElementById('wpit-floating-trigger');
@@ -93,7 +113,19 @@
             }
             if (floatingTrigger) {
                 floatingTrigger.setAttribute('title', info.native || activeLang);
+                floatingTrigger.setAttribute('aria-label', localizedTitle);
             }
+
+            document.querySelectorAll('.wpit-panel-title-text').forEach(function(el) {
+                el.textContent = localizedTitle;
+            });
+
+            // 兼容自建主题旧版覆盖模板（仅存在 .wpit-panel-title 而无 .wpit-panel-title-text）
+            document.querySelectorAll('.wpit-panel-title').forEach(function(el) {
+                if (!el.querySelector('.wpit-panel-title-text')) {
+                    el.textContent = '🌐 ' + localizedTitle;
+                }
+            });
 
             // 2. 同步更新下拉菜单模版 (Dropdown)
             document.querySelectorAll('.wpit-dropdown-toggle').forEach(function(btn) {
@@ -108,14 +140,20 @@
                 }
             });
 
-            // 3. 排他性清理与设置对勾与选中样式 (Active / Checkmark Sync)
-            // 清除页面内所有旧 active class
+            // 3. 同步更新横条栏标签 (Bar)
+            document.querySelectorAll('.wpit-bar-text').forEach(function(el) {
+                el.textContent = localizedBarLabel;
+            });
+
+            // 4. 排他性清理与设置对勾与选中样式 (Active / Checkmark Sync)
             document.querySelectorAll('.wpit-lang-item, .wpit-drop-item, .wpit-bar-item').forEach(function(el) {
                 el.classList.remove('active');
             });
 
-            // 仅对匹配当前 activeLang 的项追加 active 类名
-            document.querySelectorAll('[data-lang="' + activeLang + '"]').forEach(function(el) {
+            document.querySelectorAll('.wpit-lang-choice').forEach(function(el) {
+                if (el.getAttribute('data-lang') !== activeLang) {
+                    return;
+                }
                 var parentItem = el.closest('.wpit-lang-item, .wpit-drop-item, .wpit-bar-item');
                 if (parentItem) {
                     parentItem.classList.add('active');
@@ -147,14 +185,14 @@
                     select.dispatchEvent(new Event('change'));
                 }
             }
-            // 确保初始化时对勾与图标和激活语言精确一致
+            // 确保初始化时对勾、标题与激活语言精确一致
             if (window.WpIpTranslator) {
                 window.WpIpTranslator.updateSwitcherUI(currentLang);
             }
         }, 300);
     };
 
-    // 页面就绪后立即校准一次 UI 图标、文字及对勾状态
+    // 页面就绪后立即校准一次 UI 图标、文字、标题及对勾状态
     document.addEventListener('DOMContentLoaded', function() {
         if (window.WpIpTranslator) {
             window.WpIpTranslator.updateSwitcherUI(currentLang);

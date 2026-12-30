@@ -1,4 +1,7 @@
 <?php
+
+declare(strict_types=1);
+
 /**
  * 插件设置管理与高定版现代化后台面板
  */
@@ -7,107 +10,208 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-class WP_Translator_Settings {
+final class WP_Translator_Settings
+{
+    private const OPTION_NAME = 'wp_ip_translator_options';
 
-    private $option_name = 'wp_ip_translator_options';
-    private $options = null;
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $options = null;
 
     /**
      * 系统支持的全球主要语言库 (代码 => [名称, 原生名, 对应国家旗帜 emoji])
+     *
+     * @var array<string, array{name: string, native: string, flag: string}>
      */
-    public static $languages_pool = array(
-        'zh-CN' => array('name' => 'Chinese (Simplified)', 'native' => '简体中文', 'flag' => '🇨🇳'),
-        'zh-TW' => array('name' => 'Chinese (Traditional)', 'native' => '繁體中文', 'flag' => '🇭🇰'),
-        'en'    => array('name' => 'English', 'native' => 'English', 'flag' => '🇺🇸'),
-        'ja'    => array('name' => 'Japanese', 'native' => '日本語', 'flag' => '🇯🇵'),
-        'ko'    => array('name' => 'Korean', 'native' => '한국어', 'flag' => '🇰🇷'),
-        'es'    => array('name' => 'Spanish', 'native' => 'Español', 'flag' => '🇪🇸'),
-        'fr'    => array('name' => 'French', 'native' => 'Français', 'flag' => '🇫🇷'),
-        'de'    => array('name' => 'German', 'native' => 'Deutsch', 'flag' => '🇩🇪'),
-        'it'    => array('name' => 'Italian', 'native' => 'Italiano', 'flag' => '🇮🇹'),
-        'pt'    => array('name' => 'Portuguese', 'native' => 'Português', 'flag' => '🇧🇷'),
-        'ru'    => array('name' => 'Russian', 'native' => 'Русский', 'flag' => '🇷🇺'),
-        'ar'    => array('name' => 'Arabic', 'native' => 'العربية', 'flag' => '🇸🇦'),
-        'vi'    => array('name' => 'Vietnamese', 'native' => 'Tiếng Việt', 'flag' => '🇻🇳'),
-        'th'    => array('name' => 'Thai', 'native' => 'ไทย', 'flag' => '🇹🇭'),
-        'id'    => array('name' => 'Indonesian', 'native' => 'Bahasa Indonesia', 'flag' => '🇮🇩'),
-        'nl'    => array('name' => 'Dutch', 'native' => 'Nederlands', 'flag' => '🇳🇱'),
-        'pl'    => array('name' => 'Polish', 'native' => 'Polski', 'flag' => '🇵🇱'),
-        'tr'    => array('name' => 'Turkish', 'native' => 'Türkçe', 'flag' => '🇹🇷'),
-    );
+    public static array $languages_pool = [
+        'zh-CN' => ['name' => 'Chinese (Simplified)', 'native' => '简体中文', 'flag' => '🇨🇳'],
+        'zh-TW' => ['name' => 'Chinese (Traditional)', 'native' => '繁體中文', 'flag' => '🇭🇰'],
+        'en'    => ['name' => 'English', 'native' => 'English', 'flag' => '🇺🇸'],
+        'ja'    => ['name' => 'Japanese', 'native' => '日本語', 'flag' => '🇯🇵'],
+        'ko'    => ['name' => 'Korean', 'native' => '한국어', 'flag' => '🇰🇷'],
+        'es'    => ['name' => 'Spanish', 'native' => 'Español', 'flag' => '🇪🇸'],
+        'fr'    => ['name' => 'French', 'native' => 'Français', 'flag' => '🇫🇷'],
+        'de'    => ['name' => 'German', 'native' => 'Deutsch', 'flag' => '🇩🇪'],
+        'it'    => ['name' => 'Italian', 'native' => 'Italiano', 'flag' => '🇮🇹'],
+        'pt'    => ['name' => 'Portuguese', 'native' => 'Português', 'flag' => '🇧🇷'],
+        'ru'    => ['name' => 'Russian', 'native' => 'Русский', 'flag' => '🇷🇺'],
+        'ar'    => ['name' => 'Arabic', 'native' => 'العربية', 'flag' => '🇸🇦'],
+        'vi'    => ['name' => 'Vietnamese', 'native' => 'Tiếng Việt', 'flag' => '🇻🇳'],
+        'th'    => ['name' => 'Thai', 'native' => 'ไทย', 'flag' => '🇹🇭'],
+        'id'    => ['name' => 'Indonesian', 'native' => 'Bahasa Indonesia', 'flag' => '🇮🇩'],
+        'nl'    => ['name' => 'Dutch', 'native' => 'Nederlands', 'flag' => '🇳🇱'],
+        'pl'    => ['name' => 'Polish', 'native' => 'Polski', 'flag' => '🇵🇱'],
+        'tr'    => ['name' => 'Turkish', 'native' => 'Türkçe', 'flag' => '🇹🇷'],
+    ];
 
-    public function __construct() {
-        add_action('admin_menu', array($this, 'add_admin_menu'));
-        add_action('admin_init', array($this, 'register_settings'));
-        add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_assets'));
+    /**
+     * 悬浮球面板标题多语言映射，避免 notranslate 区域硬编码中文
+     *
+     * @var array<string, string>
+     */
+    private const PANEL_TITLES = [
+        'zh-CN' => '选择站点语言',
+        'zh-TW' => '選擇網站語言',
+        'en'    => 'Select Language',
+        'ja'    => '言語を選択',
+        'ko'    => '언어 선택',
+        'es'    => 'Seleccionar idioma',
+        'fr'    => 'Choisir la langue',
+        'de'    => 'Sprache wählen',
+        'it'    => 'Seleziona lingua',
+        'pt'    => 'Selecionar idioma',
+        'ru'    => 'Выберите язык',
+        'ar'    => 'اختر اللغة',
+        'vi'    => 'Chọn ngôn ngữ',
+        'th'    => 'เลือกภาษา',
+        'id'    => 'Pilih Bahasa',
+        'nl'    => 'Taal selecteren',
+        'pl'    => 'Wybierz język',
+        'tr'    => 'Dil seçin',
+    ];
+
+    /**
+     * 横条栏标签多语言映射
+     *
+     * @var array<string, string>
+     */
+    private const BAR_LABELS = [
+        'zh-CN' => '语言:',
+        'zh-TW' => '語言:',
+        'en'    => 'Language:',
+        'ja'    => '言語:',
+        'ko'    => '언어:',
+        'es'    => 'Idioma:',
+        'fr'    => 'Langue:',
+        'de'    => 'Sprache:',
+        'it'    => 'Lingua:',
+        'pt'    => 'Idioma:',
+        'ru'    => 'Язык:',
+        'ar'    => 'اللغة:',
+        'vi'    => 'Ngôn ngữ:',
+        'th'    => 'ภาษา:',
+        'id'    => 'Bahasa:',
+        'nl'    => 'Taal:',
+        'pl'    => 'Język:',
+        'tr'    => 'Dil:',
+    ];
+
+    public function __construct()
+    {
+        add_action('admin_menu', [$this, 'add_admin_menu']);
+        add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_admin_assets']);
 
         // 插件列表中增加快速设置直达链接
-        add_filter('plugin_action_links_' . plugin_basename(dirname(dirname(__FILE__)) . '/wp-ip-auto-translator.php'), array($this, 'add_action_links'));
+        $plugin_basename = plugin_basename(dirname(__DIR__) . '/wp-ip-auto-translator.php');
+        add_filter('plugin_action_links_' . $plugin_basename, [$this, 'add_action_links']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function get_panel_titles(): array
+    {
+        return self::PANEL_TITLES;
+    }
+
+    public static function get_panel_title(string $lang): string
+    {
+        return self::PANEL_TITLES[$lang] ?? 'Select Language';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function get_bar_labels(): array
+    {
+        return self::BAR_LABELS;
+    }
+
+    public static function get_bar_label(string $lang): string
+    {
+        return self::BAR_LABELS[$lang] ?? 'Language:';
     }
 
     /**
      * 快速设置链接
+     *
+     * @param array<int|string, string> $links
+     * @return array<int|string, string>
      */
-    public function add_action_links($links) {
+    public function add_action_links(array $links): array
+    {
         $settings_link = '<a href="' . esc_url(admin_url('options-general.php?page=wp-ip-auto-translator')) . '">⚙️ 翻译器设置</a>';
         array_unshift($links, $settings_link);
+
         return $links;
     }
 
     /**
      * 后台资源加载
      */
-    public function enqueue_admin_assets($hook) {
-        if (strpos($hook, 'wp-ip-auto-translator') === false) {
+    public function enqueue_admin_assets(string $hook): void
+    {
+        if (!str_contains($hook, 'wp-ip-auto-translator')) {
             return;
         }
 
-        $plugin_url = plugin_dir_url(dirname(__FILE__));
+        $plugin_url = plugin_dir_url(__DIR__);
+        $version = wp_ip_auto_translator_get_version();
+
         wp_enqueue_style(
             'wpit-admin-style',
             $plugin_url . 'assets/css/admin.css',
-            array(),
-            '1.0.1'
+            [],
+            $version
         );
 
         wp_enqueue_script(
             'wpit-admin-script',
             $plugin_url . 'assets/js/admin.js',
-            array('jquery'),
-            '1.0.1',
+            ['jquery'],
+            $version,
             true
         );
     }
 
     /**
      * 获取全部设置项（自动填充默认值）
+     *
+     * @return array<string, mixed>
      */
-    public function get_options() {
+    public function get_options(): array
+    {
         if ($this->options !== null) {
             return $this->options;
         }
 
-        $defaults = array(
-            'enable_auto_ip'      => 1,           // 是否开启基于 IP 自动检测并切换
-            'source_language'     => 'zh-CN',     // 站点原始语言
-            'target_languages'    => array('zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de'),
-            'switcher_template'   => 'floating',  // floating (悬浮球) | dropdown (下拉菜单) | bar (悬浮条)
-            'placement_mode'      => 'auto',      // auto (自动插入前端) | manual (自建主题 hook/短代码/函数)
-            'floating_position'   => 'bottom-right', // bottom-right | bottom-left | top-right | top-left
-            'offset_x'            => 25,          // 边距：水平边距 (px)
-            'offset_y'            => 25,          // 边距：垂直边距 (px)
-            'append_to_menu'      => 0,           // 是否追加到主导航菜单
-            'menu_id'             => '',          // 指定的导航菜单 ID
-            'theme_color'         => '#2563eb',   // 主题强调色
-            'bg_color'            => '#ffffff',   // 切换器背景色
-            'text_color'          => '#1e293b',   // 文本色
-            'border_radius'       => '10',        // 圆角 (px)
-            'show_flag'           => 1,           // 是否显示国旗 Emoji
-            'remember_days'       => 30,          // 用户手动选择后的 Cookie 记忆天数
-            'custom_css'          => '',          // 自定义 CSS 样式
-        );
+        $defaults = [
+            'enable_auto_ip'    => 1,
+            'source_language'   => 'zh-CN',
+            'target_languages'  => ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de'],
+            'switcher_template' => 'floating',
+            'placement_mode'    => 'auto',
+            'floating_position' => 'bottom-right',
+            'offset_x'          => 25,
+            'offset_y'          => 25,
+            'append_to_menu'    => 0,
+            'menu_id'           => '',
+            'theme_color'       => '#2563eb',
+            'bg_color'          => '#ffffff',
+            'text_color'        => '#1e293b',
+            'border_radius'     => 10,
+            'show_flag'         => 1,
+            'remember_days'     => 30,
+            'custom_css'        => '',
+        ];
 
-        $saved = get_option($this->option_name, array());
+        $saved = get_option(self::OPTION_NAME, []);
+        if (!is_array($saved)) {
+            $saved = [];
+        }
+
         $this->options = wp_parse_args($saved, $defaults);
 
         return $this->options;
@@ -116,61 +220,91 @@ class WP_Translator_Settings {
     /**
      * 注册后台管理菜单
      */
-    public function add_admin_menu() {
+    public function add_admin_menu(): void
+    {
         add_options_page(
             '智能 IP 多语言翻译器设置',
             'IP 翻译器',
             'manage_options',
             'wp-ip-auto-translator',
-            array($this, 'render_settings_page')
+            [$this, 'render_settings_page']
         );
     }
 
     /**
      * 注册设置白名单
      */
-    public function register_settings() {
-        register_setting($this->option_name, $this->option_name, array(
-            'sanitize_callback' => array($this, 'sanitize_options')
-        ));
+    public function register_settings(): void
+    {
+        register_setting(self::OPTION_NAME, self::OPTION_NAME, [
+            'sanitize_callback' => [$this, 'sanitize_options'],
+        ]);
     }
 
     /**
      * 校验并安全清洗配置数据
+     *
+     * @return array<string, mixed>
      */
-    public function sanitize_options($input) {
-        $sanitized = array();
-        $sanitized['enable_auto_ip'] = !empty($input['enable_auto_ip']) ? 1 : 0;
-        $sanitized['source_language'] = !empty($input['source_language']) ? sanitize_text_field($input['source_language']) : 'zh-CN';
-
-        if (!empty($input['target_languages']) && is_array($input['target_languages'])) {
-            $sanitized['target_languages'] = array_map('sanitize_text_field', $input['target_languages']);
-        } else {
-            $sanitized['target_languages'] = array('en', 'zh-CN');
+    public function sanitize_options(mixed $input): array
+    {
+        if (!is_array($input)) {
+            $input = [];
         }
+
+        $allowed_langs = array_keys(self::$languages_pool);
+
+        $sanitized = [];
+        $sanitized['enable_auto_ip'] = !empty($input['enable_auto_ip']) ? 1 : 0;
+
+        $source_lang = sanitize_text_field((string) ($input['source_language'] ?? 'zh-CN'));
+        $sanitized['source_language'] = in_array($source_lang, $allowed_langs, true) ? $source_lang : 'zh-CN';
+
+        $targets = [];
+        if (!empty($input['target_languages']) && is_array($input['target_languages'])) {
+            foreach ($input['target_languages'] as $lang_code) {
+                $clean_code = sanitize_text_field((string) $lang_code);
+                if (in_array($clean_code, $allowed_langs, true)) {
+                    $targets[] = $clean_code;
+                }
+            }
+        }
+        if ($targets === []) {
+            $targets = ['en', 'zh-CN'];
+        }
+        $targets = array_values(array_unique($targets));
 
         // 确保源语言包含在目标语言池中
-        if (!in_array($sanitized['source_language'], $sanitized['target_languages'], true)) {
-            array_unshift($sanitized['target_languages'], $sanitized['source_language']);
+        if (!in_array($sanitized['source_language'], $targets, true)) {
+            array_unshift($targets, $sanitized['source_language']);
         }
+        $sanitized['target_languages'] = $targets;
 
-        $sanitized['switcher_template'] = in_array($input['switcher_template'], array('floating', 'dropdown', 'bar'), true) ? $input['switcher_template'] : 'floating';
-        $sanitized['placement_mode']    = in_array($input['placement_mode'], array('auto', 'manual'), true) ? $input['placement_mode'] : 'auto';
-        $sanitized['floating_position'] = in_array($input['floating_position'], array('bottom-right', 'bottom-left', 'top-right', 'top-left'), true) ? $input['floating_position'] : 'bottom-right';
+        $template = (string) ($input['switcher_template'] ?? 'floating');
+        $sanitized['switcher_template'] = in_array($template, ['floating', 'dropdown', 'bar'], true) ? $template : 'floating';
 
-        $sanitized['offset_x']          = isset($input['offset_x']) ? absint($input['offset_x']) : 25;
-        $sanitized['offset_y']          = isset($input['offset_y']) ? absint($input['offset_y']) : 25;
+        $placement = (string) ($input['placement_mode'] ?? 'auto');
+        $sanitized['placement_mode'] = in_array($placement, ['auto', 'manual'], true) ? $placement : 'auto';
 
-        $sanitized['append_to_menu']    = !empty($input['append_to_menu']) ? 1 : 0;
-        $sanitized['menu_id']           = sanitize_text_field($input['menu_id'] ?? '');
+        $position = (string) ($input['floating_position'] ?? 'bottom-right');
+        $sanitized['floating_position'] = in_array($position, ['bottom-right', 'bottom-left', 'top-right', 'top-left'], true)
+            ? $position
+            : 'bottom-right';
 
-        $sanitized['theme_color']       = sanitize_hex_color($input['theme_color'] ?? '#2563eb') ?: '#2563eb';
-        $sanitized['bg_color']          = sanitize_hex_color($input['bg_color'] ?? '#ffffff') ?: '#ffffff';
-        $sanitized['text_color']        = sanitize_hex_color($input['text_color'] ?? '#1e293b') ?: '#1e293b';
-        $sanitized['border_radius']     = absint($input['border_radius'] ?? 10);
-        $sanitized['show_flag']         = !empty($input['show_flag']) ? 1 : 0;
-        $sanitized['remember_days']     = max(1, absint($input['remember_days'] ?? 30));
-        $sanitized['custom_css']        = wp_strip_all_tags($input['custom_css'] ?? '');
+        $sanitized['offset_x']       = isset($input['offset_x']) ? min(300, absint($input['offset_x'])) : 25;
+        $sanitized['offset_y']       = isset($input['offset_y']) ? min(300, absint($input['offset_y'])) : 25;
+        $sanitized['append_to_menu'] = !empty($input['append_to_menu']) ? 1 : 0;
+        $sanitized['menu_id']        = sanitize_text_field((string) ($input['menu_id'] ?? ''));
+
+        $sanitized['theme_color']   = sanitize_hex_color((string) ($input['theme_color'] ?? '#2563eb')) ?: '#2563eb';
+        $sanitized['bg_color']      = sanitize_hex_color((string) ($input['bg_color'] ?? '#ffffff')) ?: '#ffffff';
+        $sanitized['text_color']    = sanitize_hex_color((string) ($input['text_color'] ?? '#1e293b')) ?: '#1e293b';
+        $sanitized['border_radius'] = min(60, absint($input['border_radius'] ?? 10));
+        $sanitized['show_flag']     = !empty($input['show_flag']) ? 1 : 0;
+        $sanitized['remember_days'] = min(365, max(1, absint($input['remember_days'] ?? 30)));
+        $sanitized['custom_css']    = wp_strip_all_tags((string) ($input['custom_css'] ?? ''));
+
+        $this->options = null;
 
         return $sanitized;
     }
@@ -178,16 +312,18 @@ class WP_Translator_Settings {
     /**
      * 渲染后台高定版视觉页面
      */
-    public function render_settings_page() {
+    public function render_settings_page(): void
+    {
         if (!current_user_can('manage_options')) {
             return;
         }
 
         $options = $this->get_options();
         $nav_menus = wp_get_nav_menus();
+        $version = wp_ip_auto_translator_get_version();
         ?>
         <div class="wrap wp-ip-translator-admin">
-            
+
             <!-- 头部品牌面板 -->
             <div class="wpit-header-card">
                 <div class="wpit-header-left">
@@ -196,7 +332,7 @@ class WP_Translator_Settings {
                 </div>
                 <div class="wpit-badges-group">
                     <span class="wpit-badge wpit-badge-status">● 翻译引擎已就绪</span>
-                    <span class="wpit-badge wpit-badge-version">v1.0.1</span>
+                    <span class="wpit-badge wpit-badge-version">v<?php echo esc_html($version); ?></span>
                 </div>
             </div>
 
@@ -216,7 +352,7 @@ class WP_Translator_Settings {
             <?php settings_errors(); ?>
 
             <form method="post" action="options.php">
-                <?php settings_fields($this->option_name); ?>
+                <?php settings_fields(self::OPTION_NAME); ?>
 
                 <!-- 现代选项卡标签栏 -->
                 <div class="wpit-tabs-nav">
@@ -242,19 +378,19 @@ class WP_Translator_Settings {
                             <div class="wpit-field-content">
                                 <label class="wpit-switch-label">
                                     <div class="wpit-switch">
-                                        <input type="checkbox" name="<?php echo esc_attr($this->option_name); ?>[enable_auto_ip]" value="1" <?php checked(1, $options['enable_auto_ip']); ?> />
+                                        <input type="checkbox" name="<?php echo esc_attr(self::OPTION_NAME); ?>[enable_auto_ip]" value="1" <?php checked(1, $options['enable_auto_ip']); ?> />
                                         <span class="wpit-slider"></span>
                                     </div>
                                     <span class="wpit-switch-text">开启基于 IP 地理位置的自动识别与切换</span>
                                 </label>
-                                <div class="wpit-field-help">优先直读 Cloudflare `CF-IPCountry` 请求头，无 CDN 时回退免费的高速 GeoIP 服务，并建立 7 天内存缓存。</div>
+                                <div class="wpit-field-help">优先直读 Cloudflare <code>CF-IPCountry</code> 请求头，无 CDN 时回退免费的高速 GeoIP 服务，并建立 7 天内存缓存。</div>
                             </div>
                         </div>
 
                         <div class="wpit-field-row">
                             <div class="wpit-field-label">站点原始语言</div>
                             <div class="wpit-field-content">
-                                <select name="<?php echo esc_attr($this->option_name); ?>[source_language]" style="min-width:240px; padding:6px 10px; border-radius:6px;">
+                                <select name="<?php echo esc_attr(self::OPTION_NAME); ?>[source_language]" style="min-width:240px; padding:6px 10px; border-radius:6px;">
                                     <?php foreach (self::$languages_pool as $code => $info) : ?>
                                         <option value="<?php echo esc_attr($code); ?>" <?php selected($code, $options['source_language']); ?>>
                                             <?php echo esc_html($info['flag'] . ' ' . $info['native'] . ' (' . $info['name'] . ')'); ?>
@@ -271,7 +407,7 @@ class WP_Translator_Settings {
                                 <div class="wpit-lang-grid">
                                     <?php foreach (self::$languages_pool as $code => $info) : ?>
                                         <label class="wpit-lang-item">
-                                            <input type="checkbox" name="<?php echo esc_attr($this->option_name); ?>[target_languages][]" value="<?php echo esc_attr($code); ?>" <?php checked(in_array($code, (array)$options['target_languages'], true)); ?> />
+                                            <input type="checkbox" name="<?php echo esc_attr(self::OPTION_NAME); ?>[target_languages][]" value="<?php echo esc_attr($code); ?>" <?php checked(in_array($code, (array) $options['target_languages'], true)); ?> />
                                             <span class="wpit-flag"><?php echo esc_html($info['flag']); ?></span>
                                             <span class="wpit-lang-name"><?php echo esc_html($info['native']); ?></span>
                                             <small><?php echo esc_html($code); ?></small>
@@ -285,7 +421,7 @@ class WP_Translator_Settings {
                         <div class="wpit-field-row">
                             <div class="wpit-field-label">手动偏好记忆周期</div>
                             <div class="wpit-field-content">
-                                <input type="number" name="<?php echo esc_attr($this->option_name); ?>[remember_days]" value="<?php echo esc_attr($options['remember_days']); ?>" min="1" max="365" style="width:90px; padding:6px; border-radius:6px;" /> 天
+                                <input type="number" name="<?php echo esc_attr(self::OPTION_NAME); ?>[remember_days]" value="<?php echo esc_attr((string) $options['remember_days']); ?>" min="1" max="365" style="width:90px; padding:6px; border-radius:6px;" /> 天
                                 <div class="wpit-field-help">当访客主动点击切换语言后，在设定期限内维持用户选择，绝不重复被 IP 自动重置。</div>
                             </div>
                         </div>
@@ -300,7 +436,7 @@ class WP_Translator_Settings {
 
                         <div class="wpit-template-selector">
                             <label class="wpit-tmpl-card <?php echo $options['switcher_template'] === 'floating' ? 'active' : ''; ?>">
-                                <input type="radio" name="<?php echo esc_attr($this->option_name); ?>[switcher_template]" value="floating" <?php checked('floating', $options['switcher_template']); ?> />
+                                <input type="radio" name="<?php echo esc_attr(self::OPTION_NAME); ?>[switcher_template]" value="floating" <?php checked('floating', $options['switcher_template']); ?> />
                                 <div class="tmpl-preview">
                                     <div class="circle-badge">🌐 EN</div>
                                 </div>
@@ -309,7 +445,7 @@ class WP_Translator_Settings {
                             </label>
 
                             <label class="wpit-tmpl-card <?php echo $options['switcher_template'] === 'dropdown' ? 'active' : ''; ?>">
-                                <input type="radio" name="<?php echo esc_attr($this->option_name); ?>[switcher_template]" value="dropdown" <?php checked('dropdown', $options['switcher_template']); ?> />
+                                <input type="radio" name="<?php echo esc_attr(self::OPTION_NAME); ?>[switcher_template]" value="dropdown" <?php checked('dropdown', $options['switcher_template']); ?> />
                                 <div class="tmpl-preview">
                                     <div class="select-box">🇺🇸 English ▾</div>
                                 </div>
@@ -318,9 +454,9 @@ class WP_Translator_Settings {
                             </label>
 
                             <label class="wpit-tmpl-card <?php echo $options['switcher_template'] === 'bar' ? 'active' : ''; ?>">
-                                <input type="radio" name="<?php echo esc_attr($this->option_name); ?>[switcher_template]" value="bar" <?php checked('bar', $options['switcher_template']); ?> />
+                                <input type="radio" name="<?php echo esc_attr(self::OPTION_NAME); ?>[switcher_template]" value="bar" <?php checked('bar', $options['switcher_template']); ?> />
                                 <div class="tmpl-preview">
-                                    <div class="bar-line">🌐 选择语言：[中] [EN] [日本語]</div>
+                                    <div class="bar-line">🌐 Language: [中] [EN] [日本語]</div>
                                 </div>
                                 <strong>悬浮横条栏 (Bar)</strong>
                                 <span class="tmpl-desc">屏幕顶部或底部的全宽横向平铺栏条，在移动端具备绝佳的触控体验。</span>
@@ -336,11 +472,11 @@ class WP_Translator_Settings {
                             <div class="wpit-field-label">前端挂载模式</div>
                             <div class="wpit-field-content">
                                 <label style="margin-right:24px; font-weight:500;">
-                                    <input type="radio" name="<?php echo esc_attr($this->option_name); ?>[placement_mode]" value="auto" <?php checked('auto', $options['placement_mode']); ?> />
+                                    <input type="radio" name="<?php echo esc_attr(self::OPTION_NAME); ?>[placement_mode]" value="auto" <?php checked('auto', $options['placement_mode']); ?> />
                                     全站全局自动浮动（开箱即用，无需任何代码改动）
                                 </label>
                                 <label style="font-weight:500;">
-                                    <input type="radio" name="<?php echo esc_attr($this->option_name); ?>[placement_mode]" value="manual" <?php checked('manual', $options['placement_mode']); ?> />
+                                    <input type="radio" name="<?php echo esc_attr(self::OPTION_NAME); ?>[placement_mode]" value="manual" <?php checked('manual', $options['placement_mode']); ?> />
                                     完全手工精准挂载（仅由自建主题 PHP 钩子、函数或短代码输出）
                                 </label>
                             </div>
@@ -349,7 +485,7 @@ class WP_Translator_Settings {
                         <div class="wpit-field-row wpit-floating-opt">
                             <div class="wpit-field-label">浮动方位定位</div>
                             <div class="wpit-field-content">
-                                <select name="<?php echo esc_attr($this->option_name); ?>[floating_position]" style="min-width:200px; padding:6px 10px; border-radius:6px;">
+                                <select name="<?php echo esc_attr(self::OPTION_NAME); ?>[floating_position]" style="min-width:200px; padding:6px 10px; border-radius:6px;">
                                     <option value="bottom-right" <?php selected('bottom-right', $options['floating_position']); ?>>右下角 (默认推荐)</option>
                                     <option value="bottom-left" <?php selected('bottom-left', $options['floating_position']); ?>>左下角</option>
                                     <option value="top-right" <?php selected('top-right', $options['floating_position']); ?>>右上角</option>
@@ -364,11 +500,11 @@ class WP_Translator_Settings {
                                 <div style="display:flex; align-items:center; gap:20px;">
                                     <label style="display:flex; align-items:center; gap:8px; font-weight:500;">
                                         水平边距 (X轴):
-                                        <input type="number" name="<?php echo esc_attr($this->option_name); ?>[offset_x]" value="<?php echo esc_attr($options['offset_x']); ?>" min="0" max="300" style="width:75px; padding:6px; border-radius:6px;" /> px
+                                        <input type="number" name="<?php echo esc_attr(self::OPTION_NAME); ?>[offset_x]" value="<?php echo esc_attr((string) $options['offset_x']); ?>" min="0" max="300" style="width:75px; padding:6px; border-radius:6px;" /> px
                                     </label>
                                     <label style="display:flex; align-items:center; gap:8px; font-weight:500;">
                                         垂直边距 (Y轴):
-                                        <input type="number" name="<?php echo esc_attr($this->option_name); ?>[offset_y]" value="<?php echo esc_attr($options['offset_y']); ?>" min="0" max="300" style="width:75px; padding:6px; border-radius:6px;" /> px
+                                        <input type="number" name="<?php echo esc_attr(self::OPTION_NAME); ?>[offset_y]" value="<?php echo esc_attr((string) $options['offset_y']); ?>" min="0" max="300" style="width:75px; padding:6px; border-radius:6px;" /> px
                                     </label>
                                 </div>
                                 <div class="wpit-field-help">控制悬浮按钮距离屏幕左右边缘及上下边缘的像素间距，避免遮挡右下角在线客服、回到顶部或 WhatsApp 挂件。</div>
@@ -380,7 +516,7 @@ class WP_Translator_Settings {
                             <div class="wpit-field-content">
                                 <label class="wpit-switch-label">
                                     <div class="wpit-switch">
-                                        <input type="checkbox" name="<?php echo esc_attr($this->option_name); ?>[append_to_menu]" value="1" <?php checked(1, $options['append_to_menu']); ?> />
+                                        <input type="checkbox" name="<?php echo esc_attr(self::OPTION_NAME); ?>[append_to_menu]" value="1" <?php checked(1, $options['append_to_menu']); ?> />
                                         <span class="wpit-slider"></span>
                                     </div>
                                     <span class="wpit-switch-text">在自建主题的原生菜单项尾部追加语言下拉项</span>
@@ -388,10 +524,10 @@ class WP_Translator_Settings {
 
                                 <?php if (!empty($nav_menus)) : ?>
                                     <div style="margin-top:10px;">
-                                        <select name="<?php echo esc_attr($this->option_name); ?>[menu_id]" style="min-width:260px; padding:6px 10px; border-radius:6px;">
+                                        <select name="<?php echo esc_attr(self::OPTION_NAME); ?>[menu_id]" style="min-width:260px; padding:6px 10px; border-radius:6px;">
                                             <option value="">-- 选择目标导航菜单 (留空则追加至第一个生效菜单) --</option>
                                             <?php foreach ($nav_menus as $menu) : ?>
-                                                <option value="<?php echo esc_attr($menu->term_id); ?>" <?php selected($menu->term_id, $options['menu_id']); ?>>
+                                                <option value="<?php echo esc_attr((string) $menu->term_id); ?>" <?php selected((string) $menu->term_id, (string) $options['menu_id']); ?>>
                                                     <?php echo esc_html($menu->name); ?>
                                                 </option>
                                             <?php endforeach; ?>
@@ -410,38 +546,38 @@ class WP_Translator_Settings {
                             <div class="wpit-color-box">
                                 <span>主题强调色</span>
                                 <div class="wpit-color-control">
-                                    <input type="color" name="<?php echo esc_attr($this->option_name); ?>[theme_color]" value="<?php echo esc_attr($options['theme_color']); ?>" />
-                                    <input type="text" value="<?php echo esc_attr($options['theme_color']); ?>" />
+                                    <input type="color" name="<?php echo esc_attr(self::OPTION_NAME); ?>[theme_color]" value="<?php echo esc_attr((string) $options['theme_color']); ?>" />
+                                    <input type="text" value="<?php echo esc_attr((string) $options['theme_color']); ?>" />
                                 </div>
                             </div>
 
                             <div class="wpit-color-box">
                                 <span>背景底色</span>
                                 <div class="wpit-color-control">
-                                    <input type="color" name="<?php echo esc_attr($this->option_name); ?>[bg_color]" value="<?php echo esc_attr($options['bg_color']); ?>" />
-                                    <input type="text" value="<?php echo esc_attr($options['bg_color']); ?>" />
+                                    <input type="color" name="<?php echo esc_attr(self::OPTION_NAME); ?>[bg_color]" value="<?php echo esc_attr((string) $options['bg_color']); ?>" />
+                                    <input type="text" value="<?php echo esc_attr((string) $options['bg_color']); ?>" />
                                 </div>
                             </div>
 
                             <div class="wpit-color-box">
                                 <span>文字颜色</span>
                                 <div class="wpit-color-control">
-                                    <input type="color" name="<?php echo esc_attr($this->option_name); ?>[text_color]" value="<?php echo esc_attr($options['text_color']); ?>" />
-                                    <input type="text" value="<?php echo esc_attr($options['text_color']); ?>" />
+                                    <input type="color" name="<?php echo esc_attr(self::OPTION_NAME); ?>[text_color]" value="<?php echo esc_attr((string) $options['text_color']); ?>" />
+                                    <input type="text" value="<?php echo esc_attr((string) $options['text_color']); ?>" />
                                 </div>
                             </div>
 
                             <div class="wpit-color-box">
                                 <span>边框圆角 (px)</span>
                                 <div class="wpit-color-control">
-                                    <input type="number" name="<?php echo esc_attr($this->option_name); ?>[border_radius]" value="<?php echo esc_attr($options['border_radius']); ?>" min="0" max="60" style="width:80px; padding:6px; border-radius:6px;" />
+                                    <input type="number" name="<?php echo esc_attr(self::OPTION_NAME); ?>[border_radius]" value="<?php echo esc_attr((string) $options['border_radius']); ?>" min="0" max="60" style="width:80px; padding:6px; border-radius:6px;" />
                                 </div>
                             </div>
 
                             <div class="wpit-color-box" style="justify-content:center;">
                                 <span>国旗标识</span>
                                 <label style="display:flex; align-items:center; gap:6px; margin-top:6px; font-weight:500;">
-                                    <input type="checkbox" name="<?php echo esc_attr($this->option_name); ?>[show_flag]" value="1" <?php checked(1, $options['show_flag']); ?> />
+                                    <input type="checkbox" name="<?php echo esc_attr(self::OPTION_NAME); ?>[show_flag]" value="1" <?php checked(1, $options['show_flag']); ?> />
                                     显示对应国家 Emoji 国旗
                                 </label>
                             </div>
@@ -450,7 +586,7 @@ class WP_Translator_Settings {
                         <div class="wpit-field-row" style="margin-top:20px;">
                             <div class="wpit-field-label">自定义 CSS 代码</div>
                             <div class="wpit-field-content">
-                                <textarea name="<?php echo esc_attr($this->option_name); ?>[custom_css]" rows="5" class="large-text code" style="border-radius:8px; font-family:monospace; font-size:12.5px;" placeholder="/* 在此注入您的自定义 CSS 规则，优先级极高 */"><?php echo esc_textarea($options['custom_css']); ?></textarea>
+                                <textarea name="<?php echo esc_attr(self::OPTION_NAME); ?>[custom_css]" rows="5" class="large-text code" style="border-radius:8px; font-family:monospace; font-size:12.5px;" placeholder="/* 在此注入您的自定义 CSS 规则，优先级极高 */"><?php echo esc_textarea((string) $options['custom_css']); ?></textarea>
                             </div>
                         </div>
                     </div>
@@ -482,10 +618,10 @@ themes/your-custom-theme/wp-ip-translator/switcher-bar.php       // 覆盖底部
 wp_ip_translator_switcher();
 
 // 强制指定渲染下拉模式，并追加自定义 CSS 类名
-wp_ip_translator_switcher(array(
+wp_ip_translator_switcher([
     'template' => 'dropdown',
-    'class'    => 'my-header-custom-switcher'
-));
+    'class'    => 'my-header-custom-switcher',
+]);
 ?&gt;
                                 </div>
                             </div>

@@ -1,4 +1,7 @@
 <?php
+
+declare(strict_types=1);
+
 /**
  * 模版 2: 紧凑下拉菜单 (Compact Dropdown)
  * 适用于自建主题导航条、页眉、页脚及原生菜单嵌入
@@ -14,7 +17,9 @@ if (!empty($custom_class)) {
     $wrapper_class .= ' ' . esc_attr($custom_class);
 }
 
-$current_info = isset($languages[$current_lang]) ? $languages[$current_lang] : (isset($all_pool[$current_lang]) ? $all_pool[$current_lang] : array('name' => 'Language', 'native' => 'Language', 'flag' => '🌐'));
+$current_info = $languages[$current_lang]
+    ?? $all_pool[$current_lang]
+    ?? ['name' => 'Language', 'native' => 'Language', 'flag' => '🌐'];
 ?>
 
 <div class="<?php echo esc_attr($wrapper_class); ?>" data-wpit-container translate="no">
